@@ -53,8 +53,7 @@ Choose another system configuration only when its environment strongly
 matches the task.
 
 - `remotion-video` for programmatic video
-- `data-lab` for notebooks or data analysis
-- `browser-desktop` for browser-driven research
+- `remote-desktop` for browser-driven research or graphical desktop tools
 - `markdown-editor` for viewing-first document work
 
 Treat terminal user interface, shell, and experimental multi-agent

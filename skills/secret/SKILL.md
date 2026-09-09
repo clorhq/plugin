@@ -1,6 +1,6 @@
 ---
 name: secret
-description: Encrypted secret storage for credentials, API keys, passwords, tokens, and structured JSON. Use when the user wants to save or retrieve a secret, list secret names without revealing values, or delete a stored secret.
+description: Encrypted secret storage and typed credential setup for Stripe, Tailscale, SSH, email, Bluesky, Hacker News, Claude, and Codex. Use when the user wants to save or rotate a credential, retrieve a secret, list names without revealing values, or delete a stored secret.
 compatibility: Requires the clor CLI on the PATH and internet access to function. If the clor CLI is missing, install it by running `curl -fsSL https://clor.com/install.sh | bash`
 ---
 
@@ -12,6 +12,151 @@ If clor needs something only the user has (a value, a choice, a credential, conf
 
 On failure, read the error, fix the usage, and retry once when it is safe. Do not loop. Report results, not recipes.
 
+
+## Typed credential workflow
+
+Supported credentials have an owning type and document shape. Before saving
+one, run `clor secret list --type <TYPE> --stdout-format json`. Do not fetch any
+stored value just to identify it.
+
+- With no match, create a sensibly named credential. Use the default name shown
+  below when the user has no preference.
+- With one match, reuse that name when the user intends to rotate or replace
+  their credential. The owning account and credential commands update in place.
+- With multiple matches, show names only and ask which one to update. Never pick
+  an account based on list order.
+- Never reveal or print an existing credential unless the task specifically
+  requires its value. Do not ask for scopes, recovery codes, or other private
+  values the selected credential flow does not need.
+- Give the non-secret setup guidance first. Ask the user only for the private
+  value that cannot be obtained locally, together with any public identifier the
+  owning command requires. Pass private values through standard input or a
+  protected value file when possible, not in command arguments or logs.
+
+### Stripe API key
+
+Use `clor secret` directly with type `stripe-api-key` and default name
+`stripe-api-key-1`. Direct the user to
+https://dashboard.stripe.com/test/apikeys and recommend a sandbox secret key for
+development. Ask only for the secret or restricted key beginning with `sk_` or
+`rk_`. Reject an empty value or any whitespace. Store the exact document as a
+JSON string.
+
+```json
+"sk_test_example"
+```
+
+The Base image's `stripe` wrapper uses a sole secret of this type through
+`STRIPE_API_KEY`. It refuses to choose when several exist. Do not create a
+generic secret for this workflow.
+
+### Tailscale auth key
+
+Use `clor secret` directly with type `tailscale-auth-key` and default name
+`tailscale-auth-key-1`. Direct the user to
+https://login.tailscale.com/admin/settings/keys and ask for one reusable,
+ephemeral auth key beginning with `tskey-`. Store the exact document as a JSON
+string.
+
+```json
+"tskey-auth-example"
+```
+
+### SSH private key
+
+Use `clor secret` directly with type `ssh-private-key` and default name
+`ssh-private-key-1`. Ask for the complete unencrypted private key, including its
+BEGIN and END lines. Refuse a passphrase-protected key because unattended agents
+cannot answer its prompt. Validate the private key locally and derive its
+authorized-keys public line. Store this exact object shape, preserving the
+private key as PEM text ending in one newline. `comment` is optional.
+
+```json
+{
+  "private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----\n",
+  "public_key": "ssh-ed25519 AAAA...",
+  "comment": "optional description"
+}
+```
+
+### Email account
+
+Use `clor email account add`, not `clor secret set`. The owning command stores
+type `email-account` and this object shape.
+
+```json
+{
+  "address": "alex@example.com",
+  "name": "Alex Example",
+  "auth_method": "password",
+  "password": "app-password",
+  "imap": {"host": "imap.example.com", "port": 993},
+  "smtp": {"host": "smtp.example.com", "port": 465}
+}
+```
+
+Ask for the address and, if desired, display name, plus only the password the
+provider requires. Gmail and Google Workspace users obtain an app password at
+https://myaccount.google.com/apppasswords after enabling two-step verification.
+iCloud users create an app-specific password at https://account.apple.com under
+Sign-In and Security. Yahoo users use Account Security to generate an app
+password. Never ask those providers for the regular account password. Known
+providers auto-detect mail hosts; ask for IMAP and SMTP hosts and ports only for
+an unrecognized provider.
+
+### Bluesky account
+
+Use `clor bluesky account add`, not `clor secret set`. The owning command stores
+type `bluesky-account` and this object shape.
+
+```json
+{
+  "handle": "alex.example.com",
+  "app_password": "xxxx-xxxx-xxxx-xxxx",
+  "service": "https://bsky.social"
+}
+```
+
+Direct the user to Settings, Privacy and Security, App Passwords in Bluesky.
+Ask for their public handle and only the generated app password, never their
+login password. Omit `service` unless they use a self-hosted server.
+
+### Hacker News account
+
+Use `clor hn account add`, not `clor secret set`. The owning command stores type
+`hackernews-account` and this object shape.
+
+```json
+{"username": "alexexample", "password": "account-password"}
+```
+
+Hacker News has no app-password flow. Direct the user to
+https://news.ycombinator.com/login for account access, explain that this needs
+the real account password, and ask only for the username and that password.
+
+### Claude and Codex credentials
+
+Use `clor agent credential create`, not `clor secret set`. The owning command
+stores type `agent-credential`, adds the required labels, validates the selected
+runtime and credential type, and writes this object shape.
+
+```json
+{"runtime": "claude", "type": "oauth-token", "token": "private-token"}
+```
+
+Choose exactly one supported combination and request only its token.
+
+- Claude subscription token uses runtime `claude` and type `oauth-token`. Ask
+  the user to run `claude setup-token`, approve the browser flow, and provide
+  the resulting `sk-ant-oat...` token.
+- Anthropic API key uses runtime `claude` and type `api-key`. Direct the user to
+  https://console.anthropic.com/settings/keys and request the `sk-ant-...` key.
+- Codex access token uses runtime `codex` and type `oauth-token`. A Business
+  workspace owner enables access tokens and Codex Local at
+  https://chatgpt.com/admin/access-tokens, then the user creates and provides
+  the access token.
+- OpenAI API key uses runtime `codex` and type `api-key`. Direct the user to
+  https://platform.openai.com/api-keys and request the `sk-...` key.
 
 ## Secrets reference
 
