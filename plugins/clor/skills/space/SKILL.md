@@ -62,6 +62,31 @@ for one. Do not list the configuration library before a routine launch. Run
 `clor space config list` when the user asks what is available, requests a saved
 or Team configuration, or no known system configuration fits.
 
+Use `clor space launch [CONFIG]` for ordinary space creation. Pass a system
+configuration reference such as `code-workspace` directly as CONFIG. Pass a
+personal or Team saved-configuration UUID directly through the same launch
+interface. `clor space config list` is a mixed catalog. Interpret each entry's
+`id` according to its `source`. A system entry's `id` is a slug, while a
+personal or Team entry's `id` is a saved-configuration UUID.
+
+Never fall back to the compatibility `create` subcommand. Never duplicate or
+create a reusable configuration merely to turn a system slug into a UUID.
+
+## Recover from command confusion
+
+When a command, argument, or configuration reference is unclear, read
+`clor space --help` first. Then read the help for the operation in question,
+normally `clor space launch --help` or `clor space config list --help`. Follow
+live help when it differs from the embedded reference below. Correct the
+invocation and retry once when that is safe. Do not loop.
+
+Discover command behavior only through documented CLI help. Do not read
+`~/.clor/config.toml`, retrieve API credentials or base URLs, inspect strings
+inside the binary, call undocumented API endpoints, or use web search to infer
+CLI behavior. Never expose secrets or private configuration in diagnostics. If
+the installed CLI genuinely lacks `space launch`, report the version mismatch
+instead of reverse-engineering a workaround.
+
 ## Name and prompt each space
 
 When choosing a name for a launch or rename, use a concise Git-branch-style
@@ -80,9 +105,11 @@ State whether the space owns an independent work unit or is intentionally
 coupled to another target. Do not assume the new agent can read the conversation
 that launched it.
 
-Use `--mode code` for implementation, debugging, review, and other ordinary
-software work. Use `--mode plan` only when the user explicitly asks for
-investigation or planning without implementation. An explicit mode always wins.
+Prefer `--mode plan` for programming tasks by default, especially when they
+need investigation, design, scoping, or implementation decisions. Use
+`--mode code` when the task is concrete and well-scoped, its expected change
+and acceptance conditions are clear, and the agent should execute it directly.
+An explicit mode always wins.
 
 ## Launch and verify
 
